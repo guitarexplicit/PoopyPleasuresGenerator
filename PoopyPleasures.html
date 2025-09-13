@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poopy Pleasures - The GAPA Model Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Jolly+Lodger&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jolly Lodger', cursive;
+            background-color: #5C3D2E;
+            background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url('https://www.transparenttextures.com/patterns/subtle-grunge.png');
+            color: #E8D5C4;
+        }
+        .title-font {
+            font-family: 'Creepster', cursive;
+        }
+        .poop-button {
+            background-color: #7a523e;
+            border: 2px solid #4a3126;
+            box-shadow: 0 5px 0 #4a3126, 0 6px 10px rgba(0,0,0,0.5);
+            transition: all 0.1s ease-in-out;
+            transform: translateY(0);
+        }
+        .poop-button:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #4a3126;
+        }
+        .poop-button:disabled {
+            background-color: #4a3126;
+            box-shadow: 0 5px 0 #2d1d16;
+            cursor: not-allowed;
+            color: #6b6672;
+        }
+        .flush-button {
+            background-color: #3b82f6;
+            border-color: #1e40af;
+            box-shadow: 0 5px 0 #1e40af, 0 6px 10px rgba(0,0,0,0.5);
+            color: #eff6ff;
+        }
+        .flush-button:active {
+            box-shadow: 0 1px 0 #1e40af;
+        }
+        .main-container {
+            border: 8px solid;
+            border-image-slice: 1;
+            border-width: 8px;
+            border-image-source: linear-gradient(to bottom, #a16207, #422006);
+            background: rgba(45, 29, 22, 0.9);
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+        }
+        .gas-button {
+            background-color: #84cc16; border-color: #4d7c0f; box-shadow: 0 5px 0 #4d7c0f;
+        }
+        #log-container {
+            font-family: 'Courier New', monospace;
+            background-color: #2d1d16;
+            border: 2px solid #7a523e;
+            max-height: 150px;
+            overflow-y: auto;
+            text-align: left;
+            padding: 10px;
+            font-size: 0.8rem;
+            margin-top: 20px;
+        }
+        #log-container p { margin: 0; padding: 2px 0; border-bottom: 1px solid #4a3126; }
+        #log-container .log-error { color: #ef4444; }
+        #log-container .log-warn { color: #f59e0b; }
+        #log-container .log-info { color: #84cc16; }
+        #log-container .log-success { color: #22c55e; font-weight: bold; }
+        .param-slider-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr 0.5fr;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="main-container w-full max-w-4xl p-6 sm:p-10 rounded-lg text-center">
+        
+        <h1 class="title-font text-4xl sm:text-6xl text-[#fde047] drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)] mb-2">Poopy Pleasures</h1>
+        <p class="mb-6 text-lg text-yellow-200">The Gastro-Acoustic Physical Agitator (GAPA) Model</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <button id="generate-button" class="poop-button w-full py-4 px-6 rounded-lg text-xl font-bold uppercase tracking-widest text-yellow-100">Unleash a Sound</button>
+            <button id="replay-button" class="poop-button w-full py-4 px-6 rounded-lg text-xl font-bold uppercase tracking-widest text-green-200" disabled>Repeat Last Sound</button>
+        </div>
+        
+        <div id="controls" class="bg-black/20 p-4 rounded-lg space-y-4 mb-8">
+            <div class="param-slider-container">
+                <label for="wet-dry-slider" class="text-gray-300 text-right">Gas ⇔ Plops</label>
+                <input type="range" id="wet-dry-slider" min="0" max="1" step="0.01" value="0.5" class="w-full">
+                <span id="wet-dry-value" class="text-gray-300 text-left">50%</span>
+            </div>
+            <div class="param-slider-container">
+                <label for="juice-slider" class="text-gray-300 text-right">Juice</label>
+                <input type="range" id="juice-slider" min="0" max="1" step="0.01" value="0.2" class="w-full">
+                <span id="juice-value" class="text-gray-300 text-left">20%</span>
+            </div>
+             <div class="text-center">
+                 <button id="randomize-all-button" class="poop-button gas-button font-bold py-2 px-4 rounded">Randomize Parameters</button>
+            </div>
+        </div>
+
+        <div class="text-center mb-8">
+             <button id="reset-button" class="flush-button font-bold py-2 px-4 rounded">Flush the Toilet</button>
+        </div>
+
+        <div id="log-container" class="rounded-lg mt-8"></div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        let activeNodes = [], lastSoundConfig = null;
+        let isAudioReady = false, isGenerating = false;
+        let masterLimiter, masterVolume;
+
+        const dom = {
+            generateButton: document.getElementById('generate-button'),
+            replayButton: document.getElementById('replay-button'),
+            resetButton: document.getElementById('reset-button'),
+            logContainer: document.getElementById('log-container'),
+            wetDrySlider: document.getElementById('wet-dry-slider'),
+            juiceSlider: document.getElementById('juice-slider'),
+            wetDryValue: document.getElementById('wet-dry-value'),
+            juiceValue: document.getElementById('juice-value'),
+            randomizeAllButton: document.getElementById('randomize-all-button'),
+        };
+        
+        const log = (message, level = 'log') => {
+            if (dom.logContainer.children.length > 50) {
+                dom.logContainer.removeChild(dom.logContainer.firstChild);
+            }
+            const p = document.createElement('p');
+            p.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            const levelMap = {'error': 'log-error', 'warn': 'log-warn', 'info': 'log-info', 'success': 'log-success'};
+            if (levelMap[level]) p.className = levelMap[level];
+            dom.logContainer.appendChild(p);
+            dom.logContainer.scrollTop = dom.logContainer.scrollHeight;
+        };
+        
+        const random = (min, max) => Math.random() * (max - min) + min;
+
+        const initializeAudioEngine = () => {
+            log("Initializing audio engine...", 'info');
+            if (masterLimiter) masterLimiter.dispose();
+            if (masterVolume) masterVolume.dispose();
+
+            masterLimiter = new Tone.Limiter(-3).toDestination();
+            masterVolume = new Tone.Gain(1).connect(masterLimiter);
+            
+            log("Audio engine is live.", 'success');
+            isAudioReady = true;
+        }
+
+        const ensureAudioIsReady = async () => {
+            if (isAudioReady) return true;
+            try {
+                log("Audio context starting...", 'warn');
+                await Tone.start();
+                if (Tone.context.state === 'running') {
+                    initializeAudioEngine();
+                    return true;
+                }
+            } catch (err) {
+                log(`ERROR: Audio failed to start: ${err}`, 'error');
+                return false;
+            }
+            return false;
+        };
+        
+        const disposeNodes = (nodeArray) => {
+            nodeArray.forEach(n => {
+                if (n && typeof n.dispose === 'function' && !n.disposed) {
+                    n.dispose();
+                }
+            });
+        };
+
+        const killAllAudio = (isFullReset = false) => {
+            log(isFullReset ? "--- FLUSHING THE TOILET ---" : "--- SILENCE ---", 'warn');
+            disposeNodes(activeNodes);
+            activeNodes = [];
+        
+            if (isFullReset) {
+                Tone.Transport.stop();
+                Tone.Transport.cancel(0);
+                lastSoundConfig = null;
+                initializeAudioEngine();
+            }
+            dom.replayButton.disabled = !lastSoundConfig;
+        };
+
+        const generateLorenzAttractor = (lengthInSeconds, dt = 0.01) => {
+            const sigma = 10, rho = 28, beta = 8/3;
+            let x = 0.1, y = 0, z = 0;
+            
+            const numSteps = Math.floor(lengthInSeconds / dt);
+            const xArr = new Array(numSteps);
+            const yArr = new Array(numSteps);
+            const zArr = new Array(numSteps);
+
+            for (let i = 0; i < numSteps; i++) {
+                const dx = sigma * (y - x);
+                const dy = x * (rho - z) - y;
+                const dz = x * y - beta * z;
+                x += dx * dt;
+                y += dy * dt;
+                z += dz * dt;
+                xArr[i] = x;
+                yArr[i] = y;
+                zArr[i] = z;
+            }
+
+            const normalizeAndBuffer = arr => {
+                const min = Math.min(...arr), max = Math.max(...arr);
+                const range = max - min;
+                if (range === 0) return Tone.context.createBuffer(1, 1, Tone.context.sampleRate);
+                const normalizedSimData = arr.map(v => ((v - min) / range - 0.5) * 2);
+
+                const sampleRate = Tone.context.sampleRate;
+                const bufferLength = Math.floor(lengthInSeconds * sampleRate);
+                const buffer = Tone.context.createBuffer(1, bufferLength, sampleRate);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const time = i / sampleRate;
+                    const simIndex = Math.floor(time / dt);
+                    data[i] = normalizedSimData[Math.min(simIndex, numSteps - 1)];
+                }
+                return buffer;
+            };
+
+            return {
+                x: normalizeAndBuffer(xArr),
+                y: normalizeAndBuffer(yArr),
+                z: normalizeAndBuffer(zArr)
+            };
+        };
+
+        const buildSoundConfig = () => {
+             return {
+                gasGain: 1 - parseFloat(dom.wetDrySlider.value),
+                plopGain: parseFloat(dom.wetDrySlider.value),
+                juiceGain: parseFloat(dom.juiceSlider.value),
+                duration: random(0.5, 4.0),
+                gas: {
+                    gurgle: { fbase: random(400, 800), kgurgle: random(100, 300) },
+                    drive: { kdrive: random(0.5, 5.0) },
+                    waveguide: { lbase: random(0.01, 0.05), klen: random(0.1, 0.4), kflutter: random(0.05, 0.2) }
+                },
+                plops: {
+                    numPlops: Math.floor(random(0, 8)),
+                    spread: random(0.2, 1.0)
+                },
+                bubbles: {
+                    numBubbles: Math.floor(random(0, 50) * parseFloat(dom.juiceSlider.value)),
+                    spread: random(0.1, 2.0)
+                }
+            };
+        };
+        
+        const playSound = (config) => {
+            try {
+                killAllAudio(false);
+                const now = Tone.now();
+                const totalDuration = config.duration + 2.0;
+                
+                const lorenz = generateLorenzAttractor(totalDuration);
+                const lorenzPlayers = {
+                    x: new Tone.Player(lorenz.x).start(now),
+                    y: new Tone.Player(lorenz.y).start(now),
+                    z: new Tone.Player(lorenz.z).start(now)
+                };
+                activeNodes.push(...Object.values(lorenzPlayers));
+
+                if (config.gasGain > 0.01) {
+                    const brownNoise = new Tone.Noise("brown").start(now);
+                    const whiteNoise = new Tone.Noise("white").start(now);
+                    
+                    const gurgleLFO = new Tone.Filter(100, "lowpass").connect(new Tone.Gain(config.gas.gurgle.kgurgle));
+                    whiteNoise.connect(gurgleLFO);
+                    
+                    const constrictionFilter = new Tone.Filter(config.gas.gurgle.fbase, "lowpass");
+                    gurgleLFO.connect(constrictionFilter.frequency);
+                    brownNoise.connect(constrictionFilter);
+                    
+                    const driveShaper = new Tone.WaveShaper(x => Math.tanh(x));
+                    const driveGain = new Tone.Gain(1).connect(driveShaper);
+                    const driveMod = new Tone.Gain(config.gas.drive.kdrive).connect(driveGain.gain);
+                    lorenzPlayers.y.connect(driveMod);
+                    constrictionFilter.connect(driveGain);
+                    
+                    const waveguide = new Tone.FeedbackDelay({
+                        delayTime: config.gas.waveguide.lbase,
+                        feedback: 0.8,
+                        maxDelay: 0.1
+                    });
+                    const waveguideFilter = new Tone.Filter(1200, "lowpass").connect(waveguide);
+                    waveguide.connect(waveguideFilter);
+                    driveShaper.connect(waveguide);
+
+                    const lengthModZ = new Tone.Gain(config.gas.waveguide.klen * config.gas.waveguide.lbase).connect(waveguide.delayTime);
+                    const lengthModX = new Tone.Gain(config.gas.waveguide.kflutter * config.gas.waveguide.lbase).connect(waveguide.delayTime);
+                    lorenzPlayers.z.connect(lengthModZ);
+                    lorenzPlayers.x.connect(lengthModX);
+                    
+                    const gasAdsr = new Tone.AmplitudeEnvelope({
+                        attack: config.duration * 0.1, decay: config.duration * 0.4, sustain: 0.8, release: 1.0
+                    });
+                    const gasGainNode = new Tone.Gain(config.gasGain).connect(masterVolume);
+                    gasAdsr.connect(gasGainNode);
+                    waveguide.connect(gasAdsr);
+                    gasAdsr.triggerAttackRelease(config.duration, now);
+
+                    activeNodes.push(brownNoise, whiteNoise, gurgleLFO, constrictionFilter, driveShaper, driveGain, driveMod, waveguide, waveguideFilter, lengthModZ, lengthModX, gasAdsr, gasGainNode);
+                }
+
+                if (config.plopGain > 0.01 && config.plops.numPlops > 0) {
+                    const plopSynth = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 8, envelope: {attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4} });
+                    const cavityResonator = new Tone.Freeverb(0.3, 3000).toDestination();
+                    cavityResonator.wet.value = 0.6;
+                    const plopGainNode = new Tone.Gain(config.plopGain).connect(cavityResonator);
+                    plopSynth.connect(plopGainNode);
+                    
+                    let plopTime = now + 0.1;
+                    for (let i = 0; i < config.plops.numPlops; i++) {
+                        plopSynth.triggerAttackRelease(`C${Math.floor(random(1,3))}`, '8n', plopTime);
+                        plopTime += random(0.1, config.plops.spread / config.plops.numPlops);
+                    }
+                    activeNodes.push(plopSynth, cavityResonator, plopGainNode);
+                }
+
+                 if (config.juiceGain > 0.01 && config.bubbles.numBubbles > 0) {
+                    const bubbleGainNode = new Tone.Gain(config.juiceGain * 0.5).connect(masterVolume);
+                    const bubbleSynth = new Tone.MembraneSynth({ pitchDecay: 0.001, octaves: 10, envelope: {attack: 0.001, decay: 0.1, sustain: 0} }).connect(bubbleGainNode);
+                    bubbleSynth.volume.value = -12;
+                    
+                    let bubbleTime = now + 0.05;
+                    for (let i = 0; i < config.bubbles.numBubbles; i++) {
+                        bubbleSynth.triggerAttackRelease(`C${Math.floor(random(4,7))}`, '32n', bubbleTime);
+                        bubbleTime += random(0.01, config.bubbles.spread / config.bubbles.numBubbles);
+                    }
+                    activeNodes.push(bubbleSynth, bubbleGainNode);
+                }
+
+                log(`SOUND PRODUCED. Gas: ${Math.round(config.gasGain*100)}%, Plops: ${Math.round(config.plopGain*100)}%, Juice: ${Math.round(config.juiceGain*100)}%`, 'success');
+                dom.replayButton.disabled = false;
+                
+                setTimeout(() => killAllAudio(false), totalDuration * 1000);
+
+            } catch (err) {
+                log(`CRITICAL FAILURE: ${err.message}`, 'error');
+            }
+        };
+
+        const handleGenerate = async () => {
+            if (isGenerating) return;
+            isGenerating = true;
+            dom.generateButton.disabled = true;
+
+            try {
+                if (!await ensureAudioIsReady()) throw new Error("Audio engine failed to initialize.");
+                lastSoundConfig = buildSoundConfig();
+                playSound(lastSoundConfig);
+            } catch (error) {
+                log(`ERROR during sound generation: ${error.message}`, 'error');
+            } finally {
+                isGenerating = false;
+                dom.generateButton.disabled = false;
+            }
+        };
+        
+        const handleReplay = () => {
+            if (!lastSoundConfig || isGenerating) return;
+            playSound(lastSoundConfig);
+        };
+        
+        const handleRandomize = () => {
+            dom.wetDrySlider.value = Math.random();
+            dom.juiceSlider.value = Math.random();
+            updateSliderDisplays();
+            handleGenerate();
+        };
+
+        const updateSliderDisplays = () => {
+            dom.wetDryValue.textContent = `${Math.round((1 - dom.wetDrySlider.value) * 100)}%`;
+            dom.juiceValue.textContent = `${Math.round(dom.juiceSlider.value * 100)}%`;
+        };
+
+        (function init() {
+            log("Awaiting your command...");
+            dom.generateButton.addEventListener('click', handleGenerate);
+            dom.replayButton.addEventListener('click', handleReplay);
+            dom.resetButton.addEventListener('click', () => killAllAudio(true));
+            dom.randomizeAllButton.addEventListener('click', handleRandomize);
+            dom.wetDrySlider.addEventListener('input', updateSliderDisplays);
+            dom.juiceSlider.addEventListener('input', updateSliderDisplays);
+            updateSliderDisplays();
+        })();
+    });
+    </script>
+</body>
+</html>
